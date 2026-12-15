@@ -463,7 +463,7 @@ class ReviewerController:
     def _configure_js(self) -> None:
         config = self._config_getter()
         settings = {
-            "maxAudioSeconds": int(config.get("max_audio_seconds") or 30),
+            "maxAudioSeconds": int(config.get("max_audio_seconds") or 120),
             "hotkey": str(config.get("hotkey") or ""),
             "autoFlipOnSubmit": bool(config.get("auto_flip_on_submit", True)),
             "cardId": self._card_id,

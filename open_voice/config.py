@@ -9,7 +9,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "model": "qwen/qwen3.8-omni-flash",
     "feedback_language": "en",
     "rubric_mode": "auto",
-    "max_audio_seconds": 30,
+    "max_audio_seconds": 120,
     "timeout_seconds": 30,
     "auto_flip_on_submit": True,
     "auto_rate": False,
@@ -22,7 +22,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 VALID_RUBRIC_MODES = ("auto", "strict_technical", "conceptual", "language_recall")
 
 _MIN_AUDIO_SECONDS = 5
-_MAX_AUDIO_SECONDS = 60
+_MAX_AUDIO_SECONDS = 120
 _MIN_TIMEOUT_SECONDS = 5
 _MAX_TIMEOUT_SECONDS = 120
 

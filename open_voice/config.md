@@ -30,7 +30,7 @@ Test your key from **Tools → Open Voice: Test connection**.
   The transcript stays verbatim in the language you spoke.
 - **`rubric_mode`**: `auto` (default), `strict_technical`, `conceptual`, or
   `language_recall`.
-- **`max_audio_seconds`**: recording cap, default 30 (max 60).
+- **`max_audio_seconds`**: recording cap, default 120 (2 minutes; range 5–120).
 - **`timeout_seconds`**: OpenRouter request timeout, default 30 (max 120).
 - **`auto_flip_on_submit`**: flip to the answer side after stopping the
   recording, default `true`.

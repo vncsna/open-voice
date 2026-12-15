@@ -19,7 +19,7 @@
     floatChunks: [],
     timer: null,
     startedAt: 0,
-    maxSeconds: 30,
+    maxSeconds: 120,
     hotkey: "",
     autoFlip: true,
     cardId: null,
@@ -1030,7 +1030,7 @@
       return;
     }
     if (settings.maxAudioSeconds) {
-      state.maxSeconds = Math.max(5, Math.min(60, Number(settings.maxAudioSeconds) || 30));
+      state.maxSeconds = Math.max(5, Math.min(120, Number(settings.maxAudioSeconds) || 120));
     }
     if (settings.cardId !== undefined) {
       state.cardId = settings.cardId;
