@@ -10,6 +10,8 @@ OpenRouter audio-native model and renders a structured diff panel.
 - Bring your own OpenRouter key; the key stays Python-side.
 - No native dependencies (`ffmpeg`, `portaudio`) and no offline runtime.
 
+![Open Voice result panel in the Anki reviewer showing a suggested rating, matched answer, coaching note, and transcript](docs/screenshot.png)
+
 ## Install
 
 1. Build the package:
