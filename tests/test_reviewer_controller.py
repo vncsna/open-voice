@@ -2,9 +2,9 @@ import base64
 import json
 import unittest
 
-import open_voice.reviewer_controller as controller_module
-from open_voice.grading_schema import GradingResult
-from open_voice.reviewer_controller import ReviewerController
+import src.reviewer_controller as controller_module
+from src.grading_schema import GradingResult
+from src.reviewer_controller import ReviewerController
 
 
 class FakeCard:
@@ -193,7 +193,7 @@ class ControllerTests(unittest.TestCase):
         self.assertTrue(any('"state":"ready"' in js for js in self.reviewer.web.evals))
 
     def test_legacy_card_model_api_is_supported(self):
-        from open_voice.reviewer_controller import card_is_cloze
+        from src.reviewer_controller import card_is_cloze
 
         legacy = LegacyFakeCard(card_type=1)
         self.assertTrue(card_is_cloze(legacy))

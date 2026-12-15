@@ -1,6 +1,6 @@
 import unittest
 
-from open_voice.grading_schema import (
+from src.grading_schema import (
     DEFAULT_FEEDBACK_LANGUAGE,
     DEFAULT_MODEL,
     GradingParseError,

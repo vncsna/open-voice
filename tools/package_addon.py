@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE_DIR = ROOT / "open_voice"
+PACKAGE_DIR = ROOT / "src"
 
 REQUIRED = [
     "__init__.py",

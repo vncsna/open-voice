@@ -1,6 +1,6 @@
 import unittest
 
-from open_voice.card_parser import (
+from src.card_parser import (
     extract_cloze_answer,
     parse_card,
     sanitize_html,

@@ -28,8 +28,12 @@ OpenRouter audio-native model and renders a structured diff panel.
 4. Run **Tools → Open Voice: Test connection**.
 5. Open the Reviewer and click the mic button (or use a configured hotkey).
 
-For development, symlink `open_voice/` into Anki's `addons21/` directory instead
-of rebuilding the package each time.
+For development, symlink `src/` into Anki's `addons21/` directory as `open_voice`
+instead of rebuilding the package each time:
+
+```bash
+ln -s "$(pwd)/src" ~/.local/share/Anki2/addons21/open_voice
+```
 
 ## Reviewer behavior
 
@@ -85,7 +89,7 @@ pipeline without spending credits.
 ## Layout
 
 ```text
-open_voice/            Add-on package (what ships in .ankiaddon)
+src/                   Add-on package (what ships in .ankiaddon)
   __init__.py          Hook registration, config, web exports
   config.py            Defaults/validation/secret redaction
   permissions.py       Qt legacy + modern microphone permission bridge

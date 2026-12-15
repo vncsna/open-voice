@@ -1,7 +1,7 @@
 import base64
 import unittest
 
-from open_voice.reviewer_controller import ChunkAssembler, ChunkError
+from src.reviewer_controller import ChunkAssembler, ChunkError
 
 
 def _chunks(data: bytes, size: int):

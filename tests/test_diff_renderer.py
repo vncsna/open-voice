@@ -1,6 +1,6 @@
 import unittest
 
-from open_voice.diff_renderer import (
+from src.diff_renderer import (
     STATE_ERROR,
     STATE_READY,
     STATE_UNSUPPORTED,
@@ -8,7 +8,7 @@ from open_voice.diff_renderer import (
     payload_json,
     render_html,
 )
-from open_voice.grading_schema import GradingResult
+from src.grading_schema import GradingResult
 
 
 class DiffRendererTests(unittest.TestCase):

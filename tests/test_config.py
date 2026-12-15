@@ -1,6 +1,6 @@
 import unittest
 
-from open_voice.config import (
+from src.config import (
     DEFAULT_CONFIG,
     api_key_from_config,
     normalize_config,

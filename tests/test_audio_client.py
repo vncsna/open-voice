@@ -3,7 +3,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from open_voice.audio_client import (
+from src.audio_client import (
     AuthenticationError,
     InsufficientCreditsError,
     MissingAPIKeyError,

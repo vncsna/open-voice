@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from open_voice.permissions import PermissionBridge
+from src.permissions import PermissionBridge
 
 try:
     from PyQt6.QtWebEngineCore import QWebEnginePermission
