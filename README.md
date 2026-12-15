@@ -1,112 +1,102 @@
 # Open Voice
 
-A lightweight Anki Desktop add-on that lets you answer flashcards out loud, then
-compares the spoken answer against the card's reference answer using an
-OpenRouter audio-native model and renders a structured diff panel.
+Answer your Anki cards out loud. Open Voice records your spoken answer, compares
+it with the card's reference answer using an AI model, and shows a clear diff
+with feedback and suggested ratings.
 
-- Default model: `qwen/qwen3.8-omni-flash`
-- Fallback recommendation: `google/gemini-3.8-flash`
-- Feedback language: English by default (`feedback_language: "en"`)
-- Bring your own OpenRouter key; the key stays Python-side.
-- No native dependencies (`ffmpeg`, `portaudio`) and no offline runtime.
+![Open Voice result panel in the Anki reviewer](docs/screenshot.png)
 
-![Open Voice result panel in the Anki reviewer showing a suggested rating, matched answer, coaching note, and transcript](docs/screenshot.png)
+Works with **Anki Desktop 24.04+**. Uses your own OpenRouter API key and has no
+extra dependencies (no ffmpeg or portaudio).
 
 ## Install
 
-1. Build the package:
+You need two things: the add-on file and an OpenRouter API key.
+
+### 1. Get an OpenRouter API key
+
+1. Sign in at [openrouter.ai](https://openrouter.ai/keys).
+2. Create an API key (`sk-or-...`) and add a small amount of credit.
+
+Each recording makes one paid request. Costs depend on the model and recording
+length.
+
+### 2. Get the add-on file
+
+1. Download this repository: click **Code → Download ZIP** on
+   [GitHub](https://github.com/vncsna/open-voice), or run:
 
    ```bash
-   python3 tools/package_addon.py
+   git clone https://github.com/vncsna/open-voice.git
    ```
 
-   This writes the `.ankiaddon` package to `dist/`.
+2. Unzip the folder if needed. The ready-to-install file is:
 
-2. In Anki: **Tools → Add-ons → Install from file…** and pick the `.ankiaddon`.
-3. Open **Tools → Add-ons → Open Voice → Config**, paste your OpenRouter API
-   key, and optionally change the model or feedback language.
-4. Run **Tools → Open Voice: Test connection**.
-5. Open the Reviewer and click the mic button (or use a configured hotkey).
+   ```text
+   dist/open_voice-0.1.0.ankiaddon
+   ```
 
-For development, install the package once, then symlink `src/` to the add-on
-folder Anki created under `addons21/` instead of rebuilding the package each
-time.
+<details>
+<summary>Prefer to build it yourself?</summary>
 
-## Reviewer behavior
-
-1. Click the mic button and speak your answer.
-2. Click stop, press the hotkey again, or reach `max_audio_seconds`.
-3. The add-on stops the microphone, encodes a 16 kHz mono PCM16 WAV in
-   JavaScript, and sends it to Python in chunks.
-4. Python asks OpenRouter in a background `QueryOp` and flips to the answer side.
-5. The panel shows the transcript, matched/missed/incorrect points, a coaching
-   note, and suggested ease buttons. Clicking an ease button rates the card;
-   the suggested ease is never submitted automatically unless `auto_rate` is
-   explicitly enabled.
-
-The recording flow never leaves the microphone active across cards. Starting a
-new card discards in-flight results and cached audio.
-
-## Supported cards
-
-Basic, reversed, and cloze cards with text are supported. For cloze cards, the
-active cloze answer is extracted. Image-only, audio-only, and empty cards are
-skipped with an explanation.
-
-## Privacy and cost notes
-
-- Audio and sanitized card text (no HTML, no images) go to OpenRouter and the
-  selected model provider.
-- The API key is stored in Anki's add-on `meta.json` in plaintext unless you use
-  the `OPENROUTER_API_KEY` environment variable override. It is never sent to
-  the webview, logged, or included in the package.
-- Each recording makes one paid API request. Keep `max_audio_seconds` modest.
-
-## Development
-
-Run the unit tests (standard library only):
+Requires Python 3.
 
 ```bash
-python3 -m unittest discover -s tests -v
-```
-
-Useful manual tools:
-
-```bash
-# Local fake OpenRouter server
-python3 tools/mock_openrouter.py --port 8765
-
-# Build .ankiaddon
+cd open-voice
 python3 tools/package_addon.py
 ```
 
-Point `api_base_url` at `http://127.0.0.1:8765/api/v1` to exercise the full
-pipeline without spending credits.
+This rebuilds `dist/open_voice-0.1.0.ankiaddon`.
+</details>
 
-## Layout
+### 3. Install it in Anki
 
-```text
-src/                   Add-on package (what ships in .ankiaddon)
-  __init__.py          Hook registration, config, web exports
-  config.py            Defaults/validation/secret redaction
-  permissions.py       Qt legacy + modern microphone permission bridge
-  reviewer_controller.py  Reviewer state machine, JS bridge, QueryOp grading
-  audio_client.py      OpenRouter HTTP client and error mapping
-  card_parser.py       HTML/cloze/sound sanitizer and unsupported detection
-  grading_schema.py    Prompt, request body, response parser
-  diff_renderer.py     Safe payload and escaped fallback HTML
-  web/recorder.js      Mic capture, WAV encoding, chunk transport, panel UI
-  web/diff_panel.css   Scoped light/dark styles
-tests/                 unittest suite
-tools/                 Packaging and mock server
-```
+1. Open Anki Desktop.
+2. Go to **Tools → Add-ons**.
+3. Click **Install from file…**.
+4. Choose the `.ankiaddon` file you downloaded or built.
+5. Restart Anki if prompted.
 
-## Known limitations
+### 4. Configure it
 
-- Desktop Anki only (24.04+ tested target; no mobile support).
-- One active recording/request per card; no silence detection (VAD).
-- The audio upload uses chunked `pycmd` messages. A localhost upload fallback is
-  intentionally left for Phase 0 benchmarking if this proves too slow.
-- The default Qwen model has a single provider endpoint; switch to
-  `google/gemini-3.8-flash` in config if it is unavailable or inaccurate.
-- Pronunciation feedback is coaching only, not certified pronunciation scoring.
+1. In Anki, go to **Tools → Add-ons → Open Voice → Config**.
+2. Paste your API key into `openrouter_api_key`.
+3. *(Optional)* Change `model`, `feedback_language`, or `hotkey`.
+4. Click **Save**.
+5. Go to **Tools → Open Voice: Test connection** to confirm it works.
+
+Default model: `qwen/qwen3.8-omni-flash`. If it is slow, unavailable, or
+inaccurate, switch `model` to `google/gemini-3.8-flash`.
+
+## Use it
+
+1. Open the Anki Reviewer.
+2. Click the microphone button, or press your configured hotkey.
+3. Speak your answer, then click stop, press the hotkey again, or wait for the
+   4-minute limit.
+4. Anki flips to the answer side and shows your transcript, matched and missed
+   points, a coaching note, and suggested ratings.
+5. Click a rating button to grade the card. Nothing is rated automatically
+   unless you enable `auto_rate`.
+
+## Supported cards
+
+Basic, reversed, and cloze cards with text work. Image-only, audio-only, and
+empty cards are skipped with a message.
+
+## Privacy and cost
+
+- Your audio and card text (without HTML or images) are sent to OpenRouter and
+  the selected model provider.
+- Your API key is stored locally in Anki's add-on config, not in the webview or
+  logs. For extra safety, avoid shared keys.
+- Each recording costs one paid API request.
+
+## Troubleshooting
+
+- **"Test connection" fails:** Check that your key is pasted correctly and has
+  OpenRouter credit.
+- **Microphone does not work:** Make sure Anki has microphone permission in
+  your operating system settings.
+- **Feedback is poor or requests fail:** Try `google/gemini-3.8-flash` as the
+  model.
