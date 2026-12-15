@@ -23,8 +23,8 @@
     "max_audio_seconds": {
       "type": "integer",
       "minimum": 5,
-      "maximum": 120,
-      "default": 120
+      "maximum": 240,
+      "default": 240
     },
     "timeout_seconds": {
       "type": "integer",

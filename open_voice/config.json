@@ -4,7 +4,7 @@
   "model": "qwen/qwen3.8-omni-flash",
   "feedback_language": "en",
   "rubric_mode": "auto",
-  "max_audio_seconds": 120,
+  "max_audio_seconds": 240,
   "timeout_seconds": 30,
   "auto_flip_on_submit": true,
   "auto_rate": false,
