@@ -1,0 +1,332 @@
+#openvoice-root {
+  --ov-bg: #ffffff;
+  --ov-bg-soft: #f5f7fa;
+  --ov-fg: #1f2933;
+  --ov-muted: #5f6b7a;
+  --ov-border: #d5dbe3;
+  --ov-accent: #2f6fed;
+  --ov-accent-fg: #ffffff;
+  --ov-matched: #1d7a46;
+  --ov-matched-bg: #e8f6ee;
+  --ov-missed: #9a5b00;
+  --ov-missed-bg: #fff4de;
+  --ov-incorrect: #a12626;
+  --ov-incorrect-bg: #fdeaea;
+  --ov-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ov-fg);
+  text-align: left;
+}
+
+.nightMode #openvoice-root,
+body.nightMode #openvoice-root,
+#openvoice-root.ov-dark {
+  --ov-bg: #252a31;
+  --ov-bg-soft: #1d2127;
+  --ov-fg: #e7ebf0;
+  --ov-muted: #a7b0bc;
+  --ov-border: #3d454f;
+  --ov-accent: #6f9dff;
+  --ov-accent-fg: #0d1117;
+  --ov-matched: #7fd6a4;
+  --ov-matched-bg: #1e3a2c;
+  --ov-missed: #f0c274;
+  --ov-missed-bg: #3d3018;
+  --ov-incorrect: #ff9a9a;
+  --ov-incorrect-bg: #402323;
+  --ov-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+#openvoice-root *,
+#openvoice-root *::before,
+#openvoice-root *::after {
+  box-sizing: border-box;
+}
+
+#openvoice-root .ov-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#openvoice-root .ov-mic-button {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--ov-border);
+  background: var(--ov-bg);
+  color: var(--ov-fg);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--ov-shadow);
+  transition: transform 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+#openvoice-root .ov-mic-button:hover {
+  transform: translateY(-1px);
+}
+
+#openvoice-root .ov-mic-button:focus-visible {
+  outline: 3px solid var(--ov-accent);
+  outline-offset: 2px;
+}
+
+#openvoice-root .ov-mic-button.is-recording {
+  background: #d92d20;
+  border-color: #d92d20;
+  color: #ffffff;
+  animation: ov-pulse 1.4s ease-in-out infinite;
+}
+
+#openvoice-root .ov-mic-button.is-busy {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+@keyframes ov-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(217, 45, 32, 0);
+  }
+}
+
+#openvoice-root .ov-status {
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--ov-bg-soft);
+  color: var(--ov-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#openvoice-root .ov-status:empty {
+  display: none;
+}
+
+#openvoice-root .ov-panel-host {
+  display: none;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#openvoice-root .ov-panel-host.is-visible {
+  display: block;
+}
+
+#openvoice-root .ov-panel {
+  background: var(--ov-bg);
+  border: 1px solid var(--ov-border);
+  border-radius: 12px;
+  box-shadow: var(--ov-shadow);
+  padding: 12px 14px;
+}
+
+#openvoice-root .ov-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#openvoice-root .ov-panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ov-muted);
+}
+
+#openvoice-root .ov-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--ov-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+#openvoice-root .ov-icon-button:hover {
+  background: var(--ov-bg-soft);
+  color: var(--ov-fg);
+}
+
+#openvoice-root .ov-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+
+#openvoice-root .ov-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ov-border);
+  border-top-color: var(--ov-accent);
+  border-radius: 50%;
+  animation: ov-spin 0.9s linear infinite;
+}
+
+@keyframes ov-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#openvoice-root .ov-muted {
+  color: var(--ov-muted);
+}
+
+#openvoice-root .ov-rating-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+#openvoice-root .ov-rating-label {
+  font-weight: 600;
+}
+
+#openvoice-root .ov-rating-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#openvoice-root .ov-rating-button,
+#openvoice-root .ov-button {
+  border: 1px solid var(--ov-border);
+  background: var(--ov-bg-soft);
+  color: var(--ov-fg);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#openvoice-root .ov-rating-button:hover,
+#openvoice-root .ov-button:hover {
+  border-color: var(--ov-accent);
+}
+
+#openvoice-root .ov-rating-button.is-suggested {
+  border-color: var(--ov-accent);
+  background: var(--ov-accent);
+  color: var(--ov-accent-fg);
+}
+
+#openvoice-root .ov-section {
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+#openvoice-root .ov-section-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#openvoice-root .ov-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+#openvoice-root .ov-list-item {
+  margin: 2px 0;
+}
+
+#openvoice-root .ov-matched {
+  background: var(--ov-matched-bg);
+  color: var(--ov-matched);
+}
+
+#openvoice-root .ov-missed {
+  background: var(--ov-missed-bg);
+  color: var(--ov-missed);
+}
+
+#openvoice-root .ov-incorrect {
+  background: var(--ov-incorrect-bg);
+  color: var(--ov-incorrect);
+}
+
+#openvoice-root .ov-coaching {
+  margin: 8px 0;
+}
+
+#openvoice-root .ov-coaching-label {
+  font-weight: 700;
+}
+
+#openvoice-root .ov-transcript {
+  margin: 8px 0;
+}
+
+#openvoice-root .ov-transcript-summary {
+  cursor: pointer;
+  color: var(--ov-muted);
+  font-weight: 600;
+}
+
+#openvoice-root .ov-transcript-text {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ov-bg-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#openvoice-root .ov-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#openvoice-root .ov-button.ov-secondary {
+  background: transparent;
+}
+
+#openvoice-root .ov-message {
+  margin: 0 0 8px;
+  word-break: break-word;
+}
+
+#openvoice-root .ov-state-error .ov-message {
+  color: var(--ov-incorrect);
+}
+
+@media (max-width: 520px) {
+  #openvoice-root {
+    right: 8px;
+    bottom: 8px;
+  }
+
+  #openvoice-root .ov-panel-host {
+    width: calc(100vw - 16px);
+    max-height: 55vh;
+  }
+}

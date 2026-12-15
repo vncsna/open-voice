@@ -1,0 +1,11 @@
+{
+  "package": "open_voice",
+  "name": "Open Voice",
+  "human_version": "0.1.0",
+  "mod": 1,
+  "conflicts": [],
+  "min_point_version": 240400,
+  "max_point_version": 0,
+  "branch_index": 0,
+  "homepage": ""
+}

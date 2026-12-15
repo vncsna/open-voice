@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open Voice config",
+  "type": "object",
+  "properties": {
+    "openrouter_api_key": { "type": "string", "default": "" },
+    "api_base_url": {
+      "type": "string",
+      "default": "https://openrouter.ai/api/v1"
+    },
+    "model": { "type": "string", "default": "qwen/qwen3.8-omni-flash" },
+    "feedback_language": { "type": "string", "default": "en" },
+    "rubric_mode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "strict_technical",
+        "conceptual",
+        "language_recall"
+      ],
+      "default": "auto"
+    },
+    "max_audio_seconds": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60,
+      "default": 30
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 120,
+      "default": 30
+    },
+    "auto_flip_on_submit": { "type": "boolean", "default": true },
+    "auto_rate": { "type": "boolean", "default": false },
+    "hotkey": { "type": "string", "default": "" },
+    "fallback_stt_api_key": { "type": "string", "default": "" },
+    "fallback_stt_base_url": { "type": "string", "default": "" },
+    "fallback_stt_model": { "type": "string", "default": "" }
+  },
+  "additionalProperties": false
+}

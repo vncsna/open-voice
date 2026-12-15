@@ -1,0 +1,15 @@
+{
+  "openrouter_api_key": "",
+  "api_base_url": "https://openrouter.ai/api/v1",
+  "model": "qwen/qwen3.8-omni-flash",
+  "feedback_language": "en",
+  "rubric_mode": "auto",
+  "max_audio_seconds": 30,
+  "timeout_seconds": 30,
+  "auto_flip_on_submit": true,
+  "auto_rate": false,
+  "hotkey": "",
+  "fallback_stt_api_key": "",
+  "fallback_stt_base_url": "",
+  "fallback_stt_model": ""
+}
