@@ -1,4 +1,4 @@
-# Open Voice (`open_voice`)
+# Open Voice
 
 A lightweight Anki Desktop add-on that lets you answer flashcards out loud, then
 compares the spoken answer against the card's reference answer using an
@@ -20,7 +20,7 @@ OpenRouter audio-native model and renders a structured diff panel.
    python3 tools/package_addon.py
    ```
 
-   This writes `dist/open_voice-0.1.0.ankiaddon`.
+   This writes the `.ankiaddon` package to `dist/`.
 
 2. In Anki: **Tools → Add-ons → Install from file…** and pick the `.ankiaddon`.
 3. Open **Tools → Add-ons → Open Voice → Config**, paste your OpenRouter API
@@ -28,12 +28,9 @@ OpenRouter audio-native model and renders a structured diff panel.
 4. Run **Tools → Open Voice: Test connection**.
 5. Open the Reviewer and click the mic button (or use a configured hotkey).
 
-For development, symlink `src/` into Anki's `addons21/` directory as `open_voice`
-instead of rebuilding the package each time:
-
-```bash
-ln -s "$(pwd)/src" ~/.local/share/Anki2/addons21/open_voice
-```
+For development, install the package once, then symlink `src/` to the add-on
+folder Anki created under `addons21/` instead of rebuilding the package each
+time.
 
 ## Reviewer behavior
 
