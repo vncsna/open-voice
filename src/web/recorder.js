@@ -1063,16 +1063,6 @@
       panel.appendChild(details);
     }
 
-    var footer = el("div", "ov-actions");
-    var footerDismiss = el("button", "ov-button ov-secondary", "Dismiss");
-    footerDismiss.type = "button";
-    footerDismiss.addEventListener("click", function (event) {
-      event.preventDefault();
-      dismiss();
-    });
-    footer.appendChild(footerDismiss);
-    panel.appendChild(footer);
-
     state.panel.appendChild(panel);
     setPhase("idle");
   }
