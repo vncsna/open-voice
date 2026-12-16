@@ -16,8 +16,8 @@ RUBRIC_INSTRUCTIONS = {
         "For language cards, judge meaning and grammar rather than exact wording."
     ),
     "strict_technical": (
-        "Use a strict technical rubric. The user must include the core terms, "
-        "definitions, steps, and causal relationships present in the reference."
+        "Use a strict technical rubric focused on the core terms, definitions, steps, "
+        "and causal relationships in the reference. Do not require exhaustive detail."
     ),
     "conceptual": (
         "Use a conceptual rubric. Reward correct explanations and relationships "
@@ -49,11 +49,18 @@ The JSON object must have exactly these fields:
 }}
 
 Rules:
+- People cannot remember every detail. Judge recall by the card's key points, not
+  by completeness. Treat minor details, examples, dates, and secondary terms as
+  optional.
 - suggested_rating must be an integer from 1 to 4:
   1 = Again (no meaningful recall), 2 = Hard (partial/fragile),
-  3 = Good (mostly correct), 4 = Easy (complete and fluent).
+  3 = Good (correct core with some gaps),
+  4 = Easy (covers the core ideas, roughly 70% or more of the key points, and
+  is fluent enough). Use Easy when the answer is correct and shows solid
+  understanding even if some minor details are missing.
 - Use only points supported by the reference answer. Do not invent omissions.
-- Keep arrays short: at most 12 items, each at most 200 characters.
+- List only important matches and gaps. Skip trivial omissions.
+- Keep arrays short: at most 6 items, each at most 200 characters.
 - If the audio is unintelligible, empty, or ambiguous, say so in the coaching
   note and avoid harsh false negatives.
 - The transcript stays in the spoken language. The coaching note and feedback
