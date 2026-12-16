@@ -204,10 +204,6 @@ body.nightMode #openvoice-root,
   margin-bottom: 10px;
 }
 
-#openvoice-root .ov-rating-label {
-  font-weight: 600;
-}
-
 #openvoice-root .ov-rating-buttons {
   display: flex;
   flex-wrap: wrap;

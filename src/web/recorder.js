@@ -1012,9 +1012,6 @@
     panel.appendChild(panelHeader("Open Voice", true));
 
     var ratingRow = el("div", "ov-rating-row");
-    ratingRow.appendChild(
-      el("span", "ov-rating-label", "Suggested: " + (payload.suggested_rating_label || "Good"))
-    );
     var ratingButtons = el("div", "ov-rating-buttons");
     [
       [1, "Again"],

@@ -138,8 +138,6 @@ def render_html(payload: Dict[str, Any]) -> str:
             "</div>"
         )
 
-    rating = int(payload.get("suggested_rating") or 3)
-    label = html.escape(payload.get("suggested_rating_label") or rating_label(rating))
     coaching = html.escape(payload.get("coaching_note") or "")
     transcript = html.escape(payload.get("transcript") or "")
 
@@ -161,8 +159,7 @@ def render_html(payload: Dict[str, Any]) -> str:
     )
     return (
         '<div class="ov-panel ov-state-ready" data-ov-panel="1">'
-        '<div class="ov-header"><span class="ov-title">Open Voice</span>'
-        f'<span class="ov-rating">Suggested: {label}</span></div>'
+        '<div class="ov-header"><span class="ov-title">Open Voice</span></div>'
         f"{sections}{coaching_html}{transcript_html}"
         "</div>"
     )
