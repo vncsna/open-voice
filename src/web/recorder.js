@@ -1057,14 +1057,14 @@
       panel.appendChild(coaching);
     }
 
+    buildChatSection(panel);
+
     if (payload.transcript) {
       var details = el("details", "ov-transcript");
       details.appendChild(el("summary", "ov-transcript-summary", "Transcript"));
       details.appendChild(el("p", "ov-transcript-text", payload.transcript));
       panel.appendChild(details);
     }
-
-    buildChatSection(panel);
 
     var footer = el("div", "ov-actions");
     var footerDismiss = el("button", "ov-button ov-secondary", "Dismiss");
