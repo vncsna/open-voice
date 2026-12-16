@@ -52,6 +52,11 @@ Rules:
 - People cannot remember every detail. Judge recall by the card's key points, not
   by completeness. Treat minor details, examples, dates, and secondary terms as
   optional.
+- Do not require or evaluate exact numbers, intermediate calculations, or
+  worked-example arithmetic unless the number itself is the card's core point.
+  For calculation-heavy cards, judge the method, formula, and reasoning; treat
+  specific numerical details that are incidental or impractical to recall as
+  optional and do not list them as missed or incorrect.
 - suggested_rating must be an integer from 1 to 4:
   1 = Again (no meaningful recall), 2 = Hard (partial/fragile),
   3 = Good (correct core with some gaps),

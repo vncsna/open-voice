@@ -22,6 +22,8 @@ class GradingSchemaTests(unittest.TestCase):
         self.assertIn("strict technical rubric", prompt)
         self.assertIn("English", build_system_prompt(feedback_language="English"))
         self.assertIn("in English", prompt)
+        self.assertIn("intermediate calculations", prompt)
+        self.assertIn("unless the number itself is the card's core point", prompt)
 
     def test_user_text_wraps_card_fields(self):
         text = build_user_text("Front <script>", "Back", rubric_mode="conceptual")
