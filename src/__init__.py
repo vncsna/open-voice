@@ -6,6 +6,7 @@ from aqt import gui_hooks, mw
 from aqt.qt import QAction, QMessageBox
 from aqt.reviewer import Reviewer
 
+from .addon_log import get_logger
 from .audio_client import OpenRouterClient
 from .config import normalize_config
 from .permissions import PermissionBridge
@@ -13,6 +14,7 @@ from .reviewer_controller import ReviewerController
 
 _controller: Optional[ReviewerController] = None
 _registered = False
+logger = get_logger(__name__)
 
 
 def _load_config() -> dict:
@@ -50,6 +52,7 @@ def _test_connection() -> None:
         if isinstance(data, dict):
             label = str(data.get("label") or data.get("name") or "")
         suffix = f"\n\nKey: {label}" if label else ""
+        logger.info("OpenRouter connection test succeeded%s", f" ({label})" if label else "")
         QMessageBox.information(
             mw,
             "Open Voice",
@@ -57,6 +60,7 @@ def _test_connection() -> None:
         )
 
     def failure(exc: Exception) -> None:
+        logger.warning("OpenRouter connection test failed: %s", exc)
         QMessageBox.warning(
             mw,
             "Open Voice",
@@ -98,6 +102,7 @@ def _init() -> None:
     gui_hooks.reviewer_will_end.append(_controller.on_reviewer_will_end)
 
     _add_menu_action()
+    logger.info("Open Voice add-on initialized")
 
 
 if mw is not None and getattr(mw, "addonManager", None) is not None:

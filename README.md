@@ -73,10 +73,13 @@ inaccurate, switch `model` to `google/gemini-3.8-flash`.
 1. Open the Anki Reviewer.
 2. Click the microphone button, or press your configured hotkey.
 3. Speak your answer, then click stop, press the hotkey again, or wait for the
-   4-minute limit.
+   10-minute limit.
 4. Anki flips to the answer side and shows your transcript, matched and missed
    points, a coaching note, and suggested ratings.
-5. Click a rating button to grade the card. Nothing is rated automatically
+5. Type a follow-up question in the result panel if you want the model to
+   explain a missed point or expand on the card. Follow-ups use the card,
+   reference answer, transcript, and grading feedback as context.
+6. Click a rating button to grade the card. Nothing is rated automatically
    unless you enable `auto_rate`.
 
 ## Supported cards
@@ -90,7 +93,8 @@ empty cards are skipped with a message.
   the selected model provider.
 - Your API key is stored locally in Anki's add-on config, not in the webview or
   logs. For extra safety, avoid shared keys.
-- Each recording costs one paid API request.
+- Each recording costs one paid API request. Each follow-up question is a
+  separate text-only request and may also incur a cost.
 
 ## Troubleshooting
 
@@ -100,3 +104,6 @@ empty cards are skipped with a message.
   your operating system settings.
 - **Feedback is poor or requests fail:** Try `google/gemini-3.8-flash` as the
   model.
+- **Need details for a failure:** Check Anki's add-on log at
+  `<Anki base>/logs/addons/open_voice/open_voice.log` (on Linux:
+  `~/.local/share/Anki2/logs/addons/open_voice/open_voice.log`).

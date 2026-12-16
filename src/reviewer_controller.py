@@ -5,14 +5,16 @@ import binascii
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
+from .addon_log import get_logger
 from .audio_client import (
     OpenRouterClient,
     OpenRouterError,
     make_client,
 )
 from .card_parser import parse_card
+from .chat_schema import MAX_ANSWER_CHARS, MAX_QUESTION_CHARS, build_chat_messages
 from .diff_renderer import (
     STATE_ERROR,
     STATE_PENDING,
@@ -29,8 +31,10 @@ except Exception:  # pragma: no cover - only absent outside Anki
 
 
 MAX_CHUNKS = 512
-MAX_AUDIO_BYTES = 8 * 1024 * 1024
+# 10 minutes of 16 kHz mono 16-bit PCM is 19.2 MB; allow some headroom.
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
 CHUNK_TIMEOUT_SECONDS = 90.0
+logger = get_logger(__name__)
 
 
 class ChunkError(ValueError):
@@ -179,6 +183,10 @@ class ReviewerController:
         self._in_flight = False
         self._token = 0
         self._last_payload: Optional[Dict[str, Any]] = None
+        self._chat_in_flight = False
+        self._chat_token = 0
+        self._chat_history: List[Dict[str, str]] = []
+        self._chat_context: Optional[Dict[str, Any]] = None
 
     # -- hook handlers -------------------------------------------------
 
@@ -205,9 +213,14 @@ class ReviewerController:
         try:
             response = self._dispatch(raw, context)
         except Exception as exc:  # never let a bridge bug break review
+            logger.exception("Open Voice could not process a reviewer message")
             response = {
                 "ok": False,
-                "error": f"Open Voice could not process that message: {exc.__class__.__name__}",
+                "error": (
+                    "Open Voice could not process that message "
+                    f"({exc.__class__.__name__}). Check the Open Voice add-on "
+                    "log for details."
+                ),
             }
         return (True, json.dumps(response, ensure_ascii=True))
 
@@ -250,6 +263,8 @@ class ReviewerController:
         kind = message.get("openvoice")
         if kind == "audio-chunk":
             return self._handle_chunk(message)
+        if kind == "chat":
+            return self._handle_chat(message.get("question"))
         if kind == "rate":
             return self._handle_rate(message.get("ease"))
         if isinstance(kind, str):
@@ -381,6 +396,14 @@ class ReviewerController:
         )
         self._show_payload(payload)
 
+        logger.info(
+            "Starting grading for card %s (model=%s, rubric=%s, language=%s)",
+            pending.card_id,
+            config.get("model"),
+            config.get("rubric_mode"),
+            config.get("feedback_language"),
+        )
+
         def op(_col: Any) -> Any:
             return client.grade(
                 pending.wav,
@@ -391,7 +414,7 @@ class ReviewerController:
             )
 
         def success(result: Any) -> None:
-            self._on_success(token, pending.card_id, result)
+            self._on_success(token, pending.card_id, result, pending.front, pending.back)
 
         def failure(exc: Exception) -> None:
             self._on_failure(token, pending.card_id, exc)
@@ -400,7 +423,14 @@ class ReviewerController:
             failure
         ).run_in_background()
 
-    def _on_success(self, token: int, card_id: int, result: Any) -> None:
+    def _on_success(
+        self,
+        token: int,
+        card_id: int,
+        result: Any,
+        front: str = "",
+        back: str = "",
+    ) -> None:
         if token != self._token or not self._card_is_current(card_id):
             return
         self._in_flight = False
@@ -411,8 +441,21 @@ class ReviewerController:
             request_id=token,
         )
         self._last_payload = payload
+        self._chat_token += 1
+        self._chat_in_flight = False
+        self._chat_history = []
+        self._chat_context = {
+            "card_id": card_id,
+            "front": front,
+            "back": back,
+        }
         self._show_payload(payload)
         self._pending = None
+        logger.info(
+            "Grading succeeded for card %s (suggested_rating=%s)",
+            card_id,
+            payload.get("suggested_rating"),
+        )
 
         if bool(self._config_getter().get("auto_rate", False)):
             rating = int(payload.get("suggested_rating") or 0)
@@ -427,9 +470,23 @@ class ReviewerController:
             message = str(exc)
             kind = exc.kind
             retryable = exc.retryable
+            logger.warning(
+                "Grading failed for card %s (kind=%s, retryable=%s): %s",
+                card_id,
+                kind,
+                retryable,
+                message,
+            )
         else:
+            logger.error(
+                "Grading failed unexpectedly for card %s",
+                card_id,
+                exc_info=(type(exc), exc, exc.__traceback__),
+            )
             message = (
-                "Grading failed unexpectedly. Check the add-on log, then retry."
+                "Grading failed unexpectedly "
+                f"({exc.__class__.__name__}). Check the Open Voice add-on "
+                "log for details, then retry."
             )
             kind = "unexpected"
             retryable = True
@@ -443,6 +500,137 @@ class ReviewerController:
         )
         self._last_payload = payload
         self._show_payload(payload)
+
+    # -- follow-up chat ------------------------------------------------
+
+    def _handle_chat(self, question: Any) -> Dict[str, Any]:
+        if not isinstance(question, str) or not question.strip():
+            return {"ok": False, "error": "Write a follow-up question first."}
+        text = question.strip()
+        if len(text) > MAX_QUESTION_CHARS:
+            return {
+                "ok": False,
+                "error": f"Question is too long (max {MAX_QUESTION_CHARS} characters).",
+            }
+        context = self._chat_context
+        if (
+            context is None
+            or self._last_payload is None
+            or self._last_payload.get("state") != STATE_READY
+        ):
+            return {"ok": False, "error": "Ask a follow-up after a graded answer."}
+        card_id = int(context.get("card_id") or 0)
+        if not self._card_is_current(card_id):
+            return {"ok": False, "error": "The card changed. Record the answer again."}
+        if self._chat_in_flight:
+            return {"ok": False, "error": "A follow-up question is already running."}
+        if QueryOp is None:
+            return {
+                "ok": False,
+                "error": "Anki's background operation API is unavailable.",
+            }
+
+        config = dict(self._config_getter())
+        client = self._client_factory(config)
+        messages = build_chat_messages(
+            front=str(context.get("front") or ""),
+            back=str(context.get("back") or ""),
+            grading=dict(self._last_payload),
+            question=text,
+            history=self._chat_history,
+            feedback_language=str(config.get("feedback_language") or "en"),
+        )
+
+        self._chat_in_flight = True
+        self._chat_token += 1
+        token = self._chat_token
+        self._show_chat_update(
+            {"state": "pending", "question": text, "card_id": card_id}
+        )
+
+        def op(_col: Any) -> Any:
+            return client.chat(messages)
+
+        def success(result: Any) -> None:
+            self._on_chat_success(token, card_id, text, result)
+
+        def failure(exc: Exception) -> None:
+            self._on_chat_failure(token, card_id, text, exc)
+
+        QueryOp(parent=self.mw, op=op, success=success).without_collection().failure(
+            failure
+        ).run_in_background()
+        return {"ok": True, "state": "pending", "card_id": card_id}
+
+    def _on_chat_success(
+        self,
+        token: int,
+        card_id: int,
+        question: str,
+        result: Any,
+    ) -> None:
+        if token != self._chat_token or not self._card_is_current(card_id):
+            return
+        self._chat_in_flight = False
+        answer = result.strip() if isinstance(result, str) else ""
+        if not answer:
+            answer = "The model returned an empty reply. Try asking again."
+        if len(answer) > MAX_ANSWER_CHARS:
+            answer = answer[: MAX_ANSWER_CHARS - 1].rstrip() + "…"
+        self._chat_history.extend(
+            [
+                {"role": "user", "content": question},
+                {"role": "assistant", "content": answer},
+            ]
+        )
+        if len(self._chat_history) > 20:
+            self._chat_history = self._chat_history[-20:]
+        self._show_chat_update(
+            {
+                "state": "ready",
+                "question": question,
+                "answer": answer,
+                "card_id": card_id,
+            }
+        )
+
+    def _on_chat_failure(
+        self,
+        token: int,
+        card_id: int,
+        question: str,
+        exc: Exception,
+    ) -> None:
+        if token != self._chat_token or not self._card_is_current(card_id):
+            return
+        self._chat_in_flight = False
+        if isinstance(exc, OpenRouterError):
+            message = str(exc)
+            logger.warning(
+                "Follow-up failed for card %s (kind=%s): %s",
+                card_id,
+                exc.kind,
+                message,
+            )
+        else:
+            logger.error(
+                "Follow-up failed unexpectedly for card %s",
+                card_id,
+                exc_info=(type(exc), exc, exc.__traceback__),
+            )
+            message = (
+                "Follow-up failed unexpectedly "
+                f"({exc.__class__.__name__}). Check the Open Voice add-on "
+                "log for details, then try again."
+            )
+        self._show_chat_update(
+            {
+                "state": "error",
+                "question": question,
+                "error": message,
+                "card_id": card_id,
+            }
+        )
 
     def _retry(self) -> Dict[str, Any]:
         if self._in_flight:
@@ -460,10 +648,14 @@ class ReviewerController:
         js = f"window.OpenVoice && window.OpenVoice.showPayload({payload_json(payload)});"
         self._eval(js)
 
+    def _show_chat_update(self, payload: Dict[str, Any]) -> None:
+        js = f"window.OpenVoice && window.OpenVoice.chatUpdate({payload_json(payload)});"
+        self._eval(js)
+
     def _configure_js(self) -> None:
         config = self._config_getter()
         settings = {
-            "maxAudioSeconds": int(config.get("max_audio_seconds") or 240),
+            "maxAudioSeconds": int(config.get("max_audio_seconds") or 600),
             "hotkey": str(config.get("hotkey") or ""),
             "autoFlipOnSubmit": bool(config.get("auto_flip_on_submit", True)),
             "cardId": self._card_id,
@@ -547,4 +739,8 @@ class ReviewerController:
         self._in_flight = False
         self._pending = None
         self._last_payload = None
+        self._chat_token += 1
+        self._chat_in_flight = False
+        self._chat_history = []
+        self._chat_context = None
         self.assembler.discard()

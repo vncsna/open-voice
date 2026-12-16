@@ -26,12 +26,12 @@ Test your key from **Tools → Open Voice: Test connection**.
 ## Optional
 
 - **`api_base_url`**: default `https://openrouter.ai/api/v1`.
-- **`feedback_language`**: feedback and coaching language, default `en`.
-  The transcript stays verbatim in the language you spoke.
+- **`feedback_language`**: feedback, coaching, and follow-up chat language,
+  default `en`. The transcript stays verbatim in the language you spoke.
 - **`rubric_mode`**: `auto` (default), `strict_technical`, `conceptual`, or
   `language_recall`.
-- **`max_audio_seconds`**: recording cap, default 240 (4 minutes; range 5–240).
-- **`timeout_seconds`**: OpenRouter request timeout, default 30 (max 120).
+- **`max_audio_seconds`**: recording cap, default 600 (10 minutes; range 5–600).
+- **`timeout_seconds`**: OpenRouter request timeout, default 600 (10 minutes; range 5–600).
 - **`auto_flip_on_submit`**: flip to the answer side after stopping the
   recording, default `true`.
 - **`auto_rate`**: automatically submit the suggested rating, default `false`.
@@ -49,4 +49,11 @@ Test your key from **Tools → Open Voice: Test connection**.
   send images or the rest of your collection.
 - Every recording is one paid API request. Costs depend on the selected model
   and audio length; keep `max_audio_seconds` modest.
-- No audio or API key is written to the add-on log by default.
+- Each follow-up chat question sends the card text, your transcript, the
+  grading feedback, and the recent chat history to OpenRouter as a text-only
+  paid API request.
+- Diagnostic logs are written to Anki's add-on log folder
+  (`<Anki base>/logs/addons/open_voice/open_voice.log`). Audio and API keys are
+  never written to the log. When the model returns malformed output, a short
+  preview of that response (which may contain the transcript) is logged to help
+  diagnose the failure.

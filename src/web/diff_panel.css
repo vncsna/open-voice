@@ -299,6 +299,93 @@ body.nightMode #openvoice-root,
   word-break: break-word;
 }
 
+#openvoice-root .ov-chat {
+  margin: 10px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ov-border);
+}
+
+#openvoice-root .ov-chat-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#openvoice-root .ov-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+#openvoice-root .ov-chat-messages:empty {
+  display: none;
+}
+
+#openvoice-root .ov-chat-message {
+  padding: 6px 9px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-width: 92%;
+}
+
+#openvoice-root .ov-chat-user {
+  align-self: flex-end;
+  background: var(--ov-accent);
+  color: var(--ov-accent-fg);
+}
+
+#openvoice-root .ov-chat-assistant {
+  align-self: flex-start;
+  background: var(--ov-bg-soft);
+  color: var(--ov-fg);
+}
+
+#openvoice-root .ov-chat-pending {
+  color: var(--ov-muted);
+  font-style: italic;
+}
+
+#openvoice-root .ov-chat-error {
+  background: var(--ov-incorrect-bg);
+  color: var(--ov-incorrect);
+}
+
+#openvoice-root .ov-chat-form {
+  display: flex;
+  gap: 6px;
+}
+
+#openvoice-root .ov-chat-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--ov-border);
+  border-radius: 8px;
+  background: var(--ov-bg);
+  color: var(--ov-fg);
+  padding: 6px 9px;
+  font: inherit;
+}
+
+#openvoice-root .ov-chat-input:focus-visible {
+  outline: 2px solid var(--ov-accent);
+  outline-offset: 1px;
+}
+
+#openvoice-root .ov-chat-input:disabled,
+#openvoice-root .ov-chat-send:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+#openvoice-root .ov-chat-status {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 #openvoice-root .ov-actions {
   display: flex;
   flex-wrap: wrap;

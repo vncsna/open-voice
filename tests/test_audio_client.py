@@ -141,9 +141,39 @@ class AudioClientTests(unittest.TestCase):
     def test_invalid_response_json_retries_once_then_fails(self):
         self.state.responses.append((200, {"choices": [{"message": {"content": "nope"}}]}))
         self.state.responses.append((200, {"choices": [{"message": {"content": "still nope"}}]}))
-        with self.assertRaises(ResponseFormatError):
-            self._client().grade(b"RIFF", front="f", back="b")
+        with self.assertLogs("src.audio_client", level="WARNING") as logs:
+            with self.assertRaises(ResponseFormatError) as ctx:
+                self._client().grade(b"RIFF", front="f", back="b")
         self.assertEqual(len(self.state.requests), 2)
+        message = str(ctx.exception)
+        self.assertIn("after a repair attempt", message)
+        self.assertIn("No JSON object found in model response", message)
+        self.assertIn("still nope", message)
+        self.assertIn("add-on log", message)
+        self.assertTrue(any("still nope" in line for line in logs.output))
+        repair_body = json.loads(self.state.requests[1]["body"])
+        self.assertEqual(repair_body["max_tokens"], 2048)
+
+    def test_length_limited_response_explains_token_exhaustion(self):
+        payload = {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"content": "I think the answer is good."},
+                }
+            ],
+            "usage": {
+                "completion_tokens_details": {"reasoning_tokens": 650}
+            },
+        }
+        self.state.responses.append((200, payload))
+        self.state.responses.append((200, payload))
+        with self.assertRaises(ResponseFormatError) as ctx:
+            self._client().grade(b"RIFF", front="f", back="b")
+        message = str(ctx.exception)
+        self.assertIn("finish_reason=length", message)
+        self.assertIn("exhausted max_tokens", message)
+        self.assertIn("650 tokens on reasoning", message)
 
     def test_invalid_response_json_is_repaired(self):
         fixed = json.dumps({"transcript": "fixed", "suggested_rating": 4})
@@ -155,6 +185,32 @@ class AudioClientTests(unittest.TestCase):
         self.assertEqual(len(self.state.requests), 2)
         repair_body = json.loads(self.state.requests[1]["body"])
         self.assertEqual(repair_body["messages"][-2]["role"], "assistant")
+
+    def test_chat_sends_text_only_request(self):
+        self.state.responses.append(
+            (
+                200,
+                {"choices": [{"message": {"content": "  Because it is the capital.  "}}]},
+            )
+        )
+        messages = [
+            {"role": "system", "content": "Be a tutor."},
+            {"role": "user", "content": "Why?"},
+        ]
+        answer = self._client().chat(messages, max_tokens=123)
+        self.assertEqual(answer, "Because it is the capital.")
+        request = self.state.requests[0]
+        self.assertEqual(request["path"], "/api/v1/chat/completions")
+        body = json.loads(request["body"])
+        self.assertEqual(body["messages"], messages)
+        self.assertEqual(body["max_tokens"], 123)
+        self.assertNotIn("response_format", body)
+        self.assertNotIn("input_audio", json.dumps(body))
+
+    def test_chat_empty_reply_fails(self):
+        self.state.responses.append((200, {"choices": [{"message": {"content": "   "}}]}))
+        with self.assertRaises(ResponseFormatError):
+            self._client().chat([{"role": "user", "content": "Why?"}])
 
     def test_test_key(self):
         self.state.responses.append((200, {"data": {"label": "my key"}}))

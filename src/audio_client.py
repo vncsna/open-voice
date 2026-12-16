@@ -6,11 +6,13 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
+from .addon_log import get_logger
 from .config import api_key_from_config, redact_secret
 from .grading_schema import (
     DEFAULT_FEEDBACK_LANGUAGE,
+    DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
     GradingParseError,
     GradingResult,
@@ -20,7 +22,10 @@ from .grading_schema import (
 )
 
 ADDON_TITLE = "Open Voice"
-MAX_AUDIO_BYTES = 8 * 1024 * 1024
+DEFAULT_TIMEOUT_SECONDS = 600
+# 10 minutes of 16 kHz mono 16-bit PCM is 19.2 MB; allow some headroom.
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
+logger = get_logger(__name__)
 
 
 class OpenRouterError(Exception):
@@ -159,7 +164,7 @@ class OpenRouterClient:
         *,
         base_url: str = "https://openrouter.ai/api/v1",
         model: str = DEFAULT_MODEL,
-        timeout_seconds: int = 30,
+        timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
         max_retries: int = 1,
     ) -> None:
         self.api_key = (api_key or "").strip()
@@ -168,6 +173,8 @@ class OpenRouterClient:
         self.timeout_seconds = max(5, int(timeout_seconds))
         self.max_retries = max(0, min(2, int(max_retries)))
         self.last_usage: Optional[Dict[str, Any]] = None
+        self.last_finish_reason: Optional[str] = None
+        self.last_has_reasoning = False
 
     @classmethod
     def from_config(cls, config: Mapping[str, Any]) -> "OpenRouterClient":
@@ -176,7 +183,9 @@ class OpenRouterClient:
             key,
             base_url=str(config.get("api_base_url") or "https://openrouter.ai/api/v1"),
             model=str(config.get("model") or DEFAULT_MODEL),
-            timeout_seconds=int(config.get("timeout_seconds") or 30),
+            timeout_seconds=int(
+                config.get("timeout_seconds") or DEFAULT_TIMEOUT_SECONDS
+            ),
         )
 
     def _headers(self) -> Dict[str, str]:
@@ -226,6 +235,13 @@ class OpenRouterClient:
                     exc.close()
                 message = self._redact(_error_message_from_body(raw_body))
                 error = _error_for_status(exc.code, message)
+                logger.warning(
+                    "OpenRouter request %s %s failed: HTTP %s: %s",
+                    method,
+                    path,
+                    exc.code,
+                    message,
+                )
                 if error.retryable and attempt < self.max_retries:
                     attempt += 1
                     time.sleep(0.75)
@@ -280,8 +296,93 @@ class OpenRouterClient:
         if not isinstance(choices, list) or not choices:
             raise ResponseFormatError("The model returned no choices.")
         first = choices[0]
+        if isinstance(first, dict):
+            reason = first.get("finish_reason")
+            self.last_finish_reason = reason if isinstance(reason, str) else None
+        else:
+            self.last_finish_reason = None
         message = first.get("message") if isinstance(first, dict) else None
+        self.last_has_reasoning = bool(
+            isinstance(message, dict)
+            and (message.get("reasoning") or message.get("reasoning_details"))
+        )
         return message.get("content") if isinstance(message, dict) else None
+
+    def _completion_details(self, content: Any) -> str:
+        text = _content_to_text(content)
+        preview = " ".join(text.split())
+        if not preview:
+            preview = "(empty response)"
+        elif len(preview) > 120:
+            preview = preview[:119].rstrip() + "…"
+        details = [f"response preview: {preview!r}"]
+        if self.last_finish_reason:
+            details.append(f"finish_reason={self.last_finish_reason}")
+        reasoning_tokens = None
+        if isinstance(self.last_usage, dict):
+            completion_details = self.last_usage.get("completion_tokens_details")
+            if isinstance(completion_details, dict):
+                reasoning_tokens = completion_details.get("reasoning_tokens")
+        if self.last_finish_reason == "length":
+            if reasoning_tokens:
+                details.append(
+                    "the model exhausted max_tokens after spending "
+                    f"{reasoning_tokens} tokens on reasoning"
+                )
+            else:
+                details.append("the model hit the max_tokens limit")
+        elif reasoning_tokens:
+            details.append(f"reasoning_tokens={reasoning_tokens}")
+        elif self.last_has_reasoning:
+            details.append("the model emitted reasoning alongside the reply")
+        return "; ".join(details)
+
+    def _log_bad_response(
+        self,
+        label: str,
+        exc: Exception,
+        content: Any,
+        body: Dict[str, Any],
+    ) -> None:
+        text = self._redact(_content_to_text(content))
+        logger.warning(
+            "%s failed: %s (model=%s, finish_reason=%s, response=%r)",
+            label,
+            exc,
+            self.model,
+            self.last_finish_reason,
+            text[:1000],
+        )
+        usage = self.last_usage
+        if usage:
+            logger.debug("%s token usage: %s (max_tokens=%s)", label, usage, body.get("max_tokens"))
+
+    def chat(
+        self,
+        messages: List[Dict[str, str]],
+        *,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
+        temperature: float = 0.3,
+    ) -> str:
+        """Send a text-only follow-up conversation to the configured model."""
+        if not messages:
+            raise BadRequestError("No chat messages were provided.")
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+        content = self._request_completion(body)
+        text = _content_to_text(content).strip()
+        if not text:
+            details = self._completion_details(content)
+            logger.warning("Follow-up chat reply was empty: %s", details)
+            raise ResponseFormatError(
+                f"The model returned an empty follow-up reply ({details})."
+            )
+        return text
 
     def grade(
         self,
@@ -291,7 +392,7 @@ class OpenRouterClient:
         back: str,
         rubric_mode: str = "auto",
         feedback_language: str = DEFAULT_FEEDBACK_LANGUAGE,
-        max_tokens: int = 700,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
     ) -> GradingResult:
         if not audio_wav:
             raise BadRequestError("No audio was captured. Record the answer again.")
@@ -313,11 +414,12 @@ class OpenRouterClient:
         content = self._request_completion(body)
         try:
             return parse_result(content)
-        except GradingParseError:
-            pass
+        except GradingParseError as exc:
+            self._log_bad_response("Initial grading response", exc, content, body)
 
-        # One repair attempt: ask for JSON again using the malformed reply as
-        # context. No audio is resent, so this stays cheap.
+        # One repair attempt: ask for JSON again using the original request and
+        # malformed reply as context. Keep the full token budget so reasoning
+        # models can finish.
         repair_body = dict(body)
         repair_body["messages"] = list(body["messages"]) + [
             {"role": "assistant", "content": _content_to_text(content)},
@@ -329,13 +431,19 @@ class OpenRouterClient:
                 ),
             },
         ]
-        repair_body["max_tokens"] = min(int(max_tokens), 600)
+        repair_body["max_tokens"] = int(max_tokens)
         repair_content = self._request_completion(repair_body)
         try:
             return parse_result(repair_content)
         except GradingParseError as exc:
+            self._log_bad_response(
+                "Grading repair response", exc, repair_content, repair_body
+            )
+            details = self._completion_details(repair_content)
             raise ResponseFormatError(
-                f"The model did not return valid grading JSON: {exc}"
+                "The model did not return valid grading JSON after a repair "
+                f"attempt: {exc}. {details}. Retry, or switch to another model "
+                "in Open Voice's config; details were written to the add-on log."
             ) from None
 
 

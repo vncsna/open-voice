@@ -23,14 +23,14 @@
     "max_audio_seconds": {
       "type": "integer",
       "minimum": 5,
-      "maximum": 240,
-      "default": 240
+      "maximum": 600,
+      "default": 600
     },
     "timeout_seconds": {
       "type": "integer",
       "minimum": 5,
-      "maximum": 120,
-      "default": 30
+      "maximum": 600,
+      "default": 600
     },
     "auto_flip_on_submit": { "type": "boolean", "default": true },
     "auto_rate": { "type": "boolean", "default": false },

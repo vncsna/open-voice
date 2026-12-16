@@ -37,6 +37,7 @@ class GradingSchemaTests(unittest.TestCase):
             back="back",
         )
         self.assertEqual(body["model"], DEFAULT_MODEL)
+        self.assertEqual(body["max_tokens"], 2048)
         self.assertEqual(body["response_format"], {"type": "json_object"})
         user_content = body["messages"][1]["content"]
         audio = [part for part in user_content if part["type"] == "input_audio"][0]

@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 DEFAULT_MODEL = "qwen/qwen3.8-omni-flash"
 DEFAULT_FEEDBACK_LANGUAGE = "en"
+DEFAULT_MAX_TOKENS = 2048
 
 RUBRIC_INSTRUCTIONS = {
     "auto": (
@@ -153,7 +154,7 @@ def build_request_body(
     back: str,
     rubric_mode: str = "auto",
     feedback_language: str = DEFAULT_FEEDBACK_LANGUAGE,
-    max_tokens: int = 700,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
 ) -> Dict[str, Any]:
     """Build an OpenRouter chat-completions request with inline audio."""
     return {

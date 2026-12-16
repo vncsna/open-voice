@@ -1,7 +1,12 @@
 import base64
 import unittest
 
-from src.reviewer_controller import ChunkAssembler, ChunkError
+from src.reviewer_controller import (
+    MAX_AUDIO_BYTES,
+    MAX_CHUNKS,
+    ChunkAssembler,
+    ChunkError,
+)
 
 
 def _chunks(data: bytes, size: int):
@@ -70,6 +75,13 @@ class ChunkAssemblerTests(unittest.TestCase):
         assembler.add("n", 0, 2, "YQ==")
         assembler.discard("n")
         self.assertIsNone(assembler.add("n", 1, 2, "Yg=="))
+
+    def test_ten_minute_recording_fits_limits(self):
+        ten_minutes_pcm = 600 * 16000 * 2
+        self.assertLessEqual(ten_minutes_pcm, MAX_AUDIO_BYTES)
+        base64_chars = ((ten_minutes_pcm + 2) // 3) * 4
+        chunks = (base64_chars + (64 * 1024) - 1) // (64 * 1024)
+        self.assertLessEqual(chunks, MAX_CHUNKS)
 
 
 if __name__ == "__main__":

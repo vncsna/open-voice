@@ -83,12 +83,21 @@ class FakeClient:
         )
         self.error = error
         self.calls = []
+        self.chat_answer = "Because Paris is the capital of France."
+        self.chat_error = None
+        self.chat_calls = []
 
     def grade(self, wav, **kwargs):
         self.calls.append((wav, kwargs))
         if self.error is not None:
             raise self.error
         return self.result
+
+    def chat(self, messages, **kwargs):
+        self.chat_calls.append((messages, kwargs))
+        if self.chat_error is not None:
+            raise self.chat_error
+        return self.chat_answer
 
 
 class FakeQueryOp:
@@ -290,6 +299,112 @@ class ControllerTests(unittest.TestCase):
     def test_non_openvoice_messages_not_handled(self):
         handled, _ = self.controller.on_js_message((False, None), "other:thing", self.context)
         self.assertFalse(handled)
+
+    def _grade_successfully(self):
+        wav = base64.b64encode(b"RIFF").decode("ascii")
+        _, response = self._send(
+            {
+                "openvoice": "audio-chunk",
+                "nonce": "abc",
+                "index": 0,
+                "total": 1,
+                "data": wav,
+            }
+        )
+        self.assertTrue(json.loads(response)["ok"])
+        self.reviewer.web.evals.clear()
+
+    def test_chat_after_grading_sends_context_and_emits_ready(self):
+        self._grade_successfully()
+        handled, response = self._send(
+            {"openvoice": "chat", "question": "Why is it the capital?"}
+        )
+        self.assertTrue(handled)
+        self.assertTrue(json.loads(response)["ok"])
+        self.assertEqual(len(self.client.chat_calls), 1)
+        messages, _ = self.client.chat_calls[0]
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertIn("Capital of France?", messages[0]["content"])
+        self.assertIn("Paris", messages[0]["content"])
+        self.assertEqual(messages[-1], {"role": "user", "content": "Why is it the capital?"})
+        evals = self.reviewer.web.evals
+        self.assertTrue(any('"state":"pending"' in js for js in evals))
+        self.assertTrue(any('"state":"ready"' in js for js in evals))
+        self.assertTrue(
+            any("Because Paris is the capital of France." in js for js in evals)
+        )
+        self.assertTrue(any("chatUpdate" in js for js in evals))
+        self.assertEqual(len(self.controller._chat_history), 2)
+        self.assertFalse(self.controller._chat_in_flight)
+
+    def test_chat_reuses_history(self):
+        self._grade_successfully()
+        self._send({"openvoice": "chat", "question": "First question?"})
+        self._send({"openvoice": "chat", "question": "Second question?"})
+        self.assertEqual(len(self.client.chat_calls), 2)
+        second_messages, _ = self.client.chat_calls[1]
+        roles = [(m["role"], m["content"]) for m in second_messages[1:]]
+        self.assertEqual(
+            roles,
+            [
+                ("user", "First question?"),
+                ("assistant", "Because Paris is the capital of France."),
+                ("user", "Second question?"),
+            ],
+        )
+
+    def test_chat_rejected_before_grading(self):
+        _, response = self._send({"openvoice": "chat", "question": "Why?"})
+        self.assertFalse(json.loads(response)["ok"])
+        self.assertEqual(self.client.chat_calls, [])
+
+    def test_chat_rejects_empty_and_oversized_questions(self):
+        self._grade_successfully()
+        _, empty = self._send({"openvoice": "chat", "question": "   "})
+        _, too_long = self._send({"openvoice": "chat", "question": "x" * 2500})
+        self.assertFalse(json.loads(empty)["ok"])
+        self.assertFalse(json.loads(too_long)["ok"])
+        self.assertEqual(self.client.chat_calls, [])
+
+    def test_chat_rejects_concurrent_request(self):
+        self._grade_successfully()
+        self.controller._chat_in_flight = True
+        _, response = self._send({"openvoice": "chat", "question": "Why?"})
+        self.assertFalse(json.loads(response)["ok"])
+        self.assertEqual(self.client.chat_calls, [])
+
+    def test_chat_failure_emits_error(self):
+        self._grade_successfully()
+        self.client.chat_error = controller_module.OpenRouterError(
+            "boom", kind="server", retryable=True
+        )
+        _, response = self._send({"openvoice": "chat", "question": "Why?"})
+        self.assertTrue(json.loads(response)["ok"])
+        evals = self.reviewer.web.evals
+        self.assertTrue(
+            any('"state":"error"' in js and "boom" in js for js in evals)
+        )
+        self.assertEqual(self.controller._chat_history, [])
+        self.assertFalse(self.controller._chat_in_flight)
+
+    def test_stale_chat_result_is_discarded(self):
+        self._grade_successfully()
+        old_token = self.controller._chat_token
+        self.reviewer.card = FakeCard(card_id=2)
+        self.controller.on_reviewer_did_show_question(self.reviewer.card)
+        self.reviewer.web.evals.clear()
+        self.controller._on_chat_success(old_token, 1, "Why?", "stale answer")
+        self.assertFalse(any("stale answer" in js for js in self.reviewer.web.evals))
+        self.assertEqual(self.controller._chat_history, [])
+
+    def test_card_change_resets_chat_state(self):
+        self._grade_successfully()
+        self._send({"openvoice": "chat", "question": "Why?"})
+        self.assertEqual(len(self.controller._chat_history), 2)
+        self.controller.on_reviewer_did_show_question(FakeCard(card_id=2))
+        self.assertEqual(self.controller._chat_history, [])
+        self.assertIsNone(self.controller._chat_context)
+        self.assertFalse(self.controller._chat_in_flight)
 
 
 if __name__ == "__main__":

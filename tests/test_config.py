@@ -14,7 +14,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config["model"], "qwen/qwen3.8-omni-flash")
         self.assertEqual(config["feedback_language"], "en")
         self.assertEqual(config["rubric_mode"], "auto")
-        self.assertEqual(config["max_audio_seconds"], 240)
+        self.assertEqual(config["max_audio_seconds"], 600)
+        self.assertEqual(config["timeout_seconds"], 600)
         self.assertFalse(config["auto_rate"])
         self.assertTrue(config["auto_flip_on_submit"])
         self.assertEqual(config["openrouter_api_key"], "")
@@ -30,8 +31,14 @@ class ConfigTests(unittest.TestCase):
                 "api_base_url": "https://example.com/v1/",
             }
         )
-        self.assertEqual(config["max_audio_seconds"], 240)
+        self.assertEqual(config["max_audio_seconds"], 600)
+        self.assertEqual(
+            normalize_config({"max_audio_seconds": 9999})["max_audio_seconds"], 600
+        )
         self.assertEqual(config["timeout_seconds"], 5)
+        self.assertEqual(
+            normalize_config({"timeout_seconds": 9999})["timeout_seconds"], 600
+        )
         self.assertEqual(config["rubric_mode"], "auto")
         self.assertTrue(config["auto_rate"])
         self.assertEqual(config["model"], DEFAULT_CONFIG["model"])

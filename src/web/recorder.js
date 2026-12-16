@@ -19,7 +19,7 @@
     floatChunks: [],
     timer: null,
     startedAt: 0,
-    maxSeconds: 240,
+    maxSeconds: 600,
     hotkey: "",
     autoFlip: true,
     cardId: null,
@@ -28,6 +28,8 @@
     hotkeyHandler: null,
     lastPayload: null,
     dismissed: false,
+    chatMessages: [],
+    chatBusy: false,
     root: null,
     button: null,
     status: null,
@@ -771,6 +773,170 @@
     state.panel.classList.add("is-visible");
   }
 
+  function chatControls() {
+    if (!state.panel) {
+      return null;
+    }
+    return {
+      messages: state.panel.querySelector(".ov-chat-messages"),
+      input: state.panel.querySelector(".ov-chat-input"),
+      button: state.panel.querySelector(".ov-chat-send"),
+      status: state.panel.querySelector(".ov-chat-status")
+    };
+  }
+
+  function renderChatMessages() {
+    var controls = chatControls();
+    if (!controls || !controls.messages) {
+      return;
+    }
+    controls.messages.textContent = "";
+    state.chatMessages.forEach(function (message) {
+      var bubble = el(
+        "div",
+        "ov-chat-message " + (message.role === "user" ? "ov-chat-user" : "ov-chat-assistant")
+      );
+      if (message.error) {
+        bubble.classList.add("ov-chat-error");
+      }
+      if (message.pending) {
+        bubble.classList.add("ov-chat-pending");
+      }
+      bubble.textContent = String(message.content || "");
+      controls.messages.appendChild(bubble);
+    });
+    controls.messages.scrollTop = controls.messages.scrollHeight;
+  }
+
+  function updateChatControls() {
+    var controls = chatControls();
+    if (!controls) {
+      return;
+    }
+    if (controls.input) {
+      controls.input.disabled = state.chatBusy;
+    }
+    if (controls.button) {
+      controls.button.disabled = state.chatBusy;
+    }
+    if (controls.status) {
+      controls.status.textContent = state.chatBusy ? "Thinking…" : "";
+    }
+  }
+
+  function submitChatQuestion() {
+    if (state.chatBusy) {
+      return;
+    }
+    var controls = chatControls();
+    if (!controls || !controls.input) {
+      return;
+    }
+    var question = controls.input.value.trim();
+    if (!question) {
+      return;
+    }
+    controls.input.value = "";
+    state.chatBusy = true;
+    updateChatControls();
+    send({ openvoice: "chat", question: question }).then(function (response) {
+      if (response && response.ok === false) {
+        state.chatBusy = false;
+        state.chatMessages.push({ role: "user", content: question });
+        state.chatMessages.push({
+          role: "assistant",
+          content: response.error || "The follow-up could not be sent.",
+          error: true
+        });
+        renderChatMessages();
+        updateChatControls();
+      }
+    });
+  }
+
+  function buildChatSection(panel) {
+    var section = el("section", "ov-chat");
+    section.appendChild(el("h4", "ov-chat-title", "Follow-up questions"));
+    var messages = el("div", "ov-chat-messages");
+    messages.setAttribute("aria-live", "polite");
+    section.appendChild(messages);
+
+    var form = el("div", "ov-chat-form");
+    var input = el("input", "ov-chat-input");
+    input.type = "text";
+    input.maxLength = 2000;
+    input.placeholder = "Ask a follow-up…";
+    input.setAttribute("aria-label", "Follow-up question");
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitChatQuestion();
+      }
+    });
+    var button = el("button", "ov-chat-send ov-button", "Ask");
+    button.type = "button";
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+      submitChatQuestion();
+    });
+    form.appendChild(input);
+    form.appendChild(button);
+    section.appendChild(form);
+
+    var status = el("div", "ov-chat-status ov-muted");
+    section.appendChild(status);
+
+    panel.appendChild(section);
+    renderChatMessages();
+    updateChatControls();
+  }
+
+  function removePendingChatMessage() {
+    for (var i = state.chatMessages.length - 1; i >= 0; i -= 1) {
+      if (state.chatMessages[i].pending) {
+        state.chatMessages.splice(i, 1);
+        return;
+      }
+    }
+  }
+
+  function chatUpdate(payload) {
+    if (!payload || typeof payload !== "object") {
+      return;
+    }
+    if (payload.card_id !== undefined && payload.card_id !== null && state.cardId !== null) {
+      if (Number(payload.card_id) !== Number(state.cardId)) {
+        return;
+      }
+    }
+    if (payload.state === "pending") {
+      state.chatBusy = true;
+      if (payload.question) {
+        state.chatMessages.push({ role: "user", content: String(payload.question) });
+      }
+      state.chatMessages.push({ role: "assistant", content: "Thinking…", pending: true });
+    } else if (payload.state === "ready") {
+      state.chatBusy = false;
+      removePendingChatMessage();
+      state.chatMessages.push({
+        role: "assistant",
+        content: String(payload.answer || "")
+      });
+    } else if (payload.state === "error") {
+      state.chatBusy = false;
+      removePendingChatMessage();
+      state.chatMessages.push({
+        role: "assistant",
+        content: String(payload.error || "Follow-up failed."),
+        error: true
+      });
+    } else {
+      return;
+    }
+    renderChatMessages();
+    updateChatControls();
+  }
+
   function showPayload(payload) {
     if (!payload || typeof payload !== "object") {
       return;
@@ -791,6 +957,8 @@
     showPanel();
 
     if (payload.state === "pending") {
+      state.chatMessages = [];
+      state.chatBusy = false;
       var pending = el("div", "ov-panel ov-state-pending");
       pending.appendChild(panelHeader("Open Voice", true));
       var row = el("div", "ov-pending-row");
@@ -896,6 +1064,8 @@
       panel.appendChild(details);
     }
 
+    buildChatSection(panel);
+
     var footer = el("div", "ov-actions");
     var footerDismiss = el("button", "ov-button ov-secondary", "Dismiss");
     footerDismiss.type = "button";
@@ -923,6 +1093,8 @@
     abortRecording();
     state.lastPayload = null;
     state.dismissed = false;
+    state.chatMessages = [];
+    state.chatBusy = false;
     clearPanel();
     setPhase("idle");
     updateControls();
@@ -1030,7 +1202,7 @@
       return;
     }
     if (settings.maxAudioSeconds) {
-      state.maxSeconds = Math.max(5, Math.min(240, Number(settings.maxAudioSeconds) || 240));
+      state.maxSeconds = Math.max(5, Math.min(600, Number(settings.maxAudioSeconds) || 600));
     }
     if (settings.cardId !== undefined) {
       state.cardId = settings.cardId;
@@ -1052,6 +1224,7 @@
     showResult: showPayload,
     showPending: showPayload,
     showError: showErrorPayload,
+    chatUpdate: chatUpdate,
     answerShown: answerShown,
     dismiss: dismiss,
     toggleRecording: toggleRecording,
